@@ -51,6 +51,27 @@
       border-color: #4ade80;
       box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.2);
     }
+    .section {
+      margin-bottom: 20px;
+    }
+    .site-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .site-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: normal;
+    }
+    .site-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #4ade80;
+    }
     button {
       padding: 8px 20px;
       background: #1a1a1a;
@@ -82,13 +103,29 @@
   <h1>Rage Bait Transformer</h1>
   <p class="subtitle">Turn rage bait into something worth reading.</p>
 
-  <label for="topic">What do you want to learn about?</label>
-  <p class="hint">When rage bait is detected, it gets rewritten as content about this topic.</p>
-  <textarea id="topic" placeholder="e.g. How distributed systems work, Stoic philosophy, History of Taiwan's semiconductor industry..."></textarea>
+  <div class="section">
+    <label for="topic">What do you want to learn about?</label>
+    <p class="hint">When rage bait is detected, it gets rewritten as content about this topic.</p>
+    <textarea id="topic" placeholder="e.g. How distributed systems work, Stoic philosophy, History of Taiwan's semiconductor industry..."></textarea>
+  </div>
 
-  <label for="apiKey">Groq API Key</label>
-  <p class="hint">Get one free at <a href="https://console.groq.com" target="_blank">console.groq.com</a></p>
-  <input type="password" id="apiKey" placeholder="gsk_...">
+  <div class="section">
+    <label>Active on these sites</label>
+    <p class="hint">Choose which sites to scan for rage bait. Refresh the page after changing.</p>
+    <div class="site-list">
+      <label class="site-item"><input type="checkbox" id="site-twitter" checked> Twitter / X</label>
+      <label class="site-item"><input type="checkbox" id="site-reddit" checked> Reddit</label>
+      <label class="site-item"><input type="checkbox" id="site-facebook" checked> Facebook</label>
+      <label class="site-item"><input type="checkbox" id="site-threads" checked> Threads</label>
+      <label class="site-item"><input type="checkbox" id="site-linkedin" checked> LinkedIn</label>
+    </div>
+  </div>
+
+  <div class="section">
+    <label for="apiKey">Groq API Key</label>
+    <p class="hint">Get one free at <a href="https://console.groq.com" target="_blank">console.groq.com</a></p>
+    <input type="password" id="apiKey" placeholder="gsk_...">
+  </div>
 
   <div>
     <button id="save">Save</button>

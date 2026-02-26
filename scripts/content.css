@@ -1,3 +1,10 @@
+/* Blur text while checking with Groq */
+.rbt-pending {
+  filter: blur(8px);
+  user-select: none;
+  transition: filter 0.3s ease;
+}
+
 /* Transformed tweet styling */
 .rbt-transformed {
   position: relative;

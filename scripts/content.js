@@ -1,9 +1,47 @@
-// Content script: detect tweets and send for transformation
+// Content script: detect posts on supported sites and send for transformation
 
 const PROCESSED_ATTR = "data-rbt-processed";
 const TRANSFORMED_CLASS = "rbt-transformed";
 
-// Debounce to avoid hammering the API during fast scrolling
+// Per-site config: how to find posts and their text
+const SITE_CONFIGS = {
+  "x.com": {
+    postSelector: '[data-testid="tweet"]',
+    textSelector: '[data-testid="tweetText"]',
+    name: "twitter",
+  },
+  "twitter.com": {
+    postSelector: '[data-testid="tweet"]',
+    textSelector: '[data-testid="tweetText"]',
+    name: "twitter",
+  },
+  "www.reddit.com": {
+    postSelector: 'shreddit-post, [data-testid="post-container"]',
+    textSelector: '[slot="text-body"], [data-click-id="text"] p, .md p',
+    name: "reddit",
+  },
+  "www.facebook.com": {
+    postSelector: '[data-ad-preview="message"], [data-ad-comet-preview="message"], div[dir="auto"][style*="text-align"]',
+    textSelector: 'div[dir="auto"]',
+    name: "facebook",
+  },
+  "www.threads.net": {
+    postSelector: '[data-pressable-container="true"]',
+    textSelector: 'span[dir="auto"]',
+    name: "threads",
+  },
+  "www.linkedin.com": {
+    postSelector: ".feed-shared-update-v2",
+    textSelector: ".feed-shared-text__text-view, .break-words",
+    name: "linkedin",
+  },
+};
+
+function getSiteConfig() {
+  const hostname = window.location.hostname;
+  return SITE_CONFIGS[hostname] || null;
+}
+
 function debounce(fn, ms) {
   let timer;
   return (...args) => {
@@ -12,63 +50,56 @@ function debounce(fn, ms) {
   };
 }
 
-function getTweetTextElement(tweetEl) {
-  return tweetEl.querySelector('[data-testid="tweetText"]');
+function getPostText(postEl, config) {
+  const textEl = postEl.querySelector(config.textSelector);
+  if (!textEl) return { text: "", element: null };
+  return { text: textEl.innerText.trim(), element: textEl };
 }
 
-function getTweetText(tweetEl) {
-  const textEl = getTweetTextElement(tweetEl);
-  if (!textEl) return "";
-  return textEl.innerText.trim();
-}
-
-function transformTweetInPlace(tweetEl, result) {
-  const textEl = getTweetTextElement(tweetEl);
-  if (!textEl) return;
-
+function transformPostInPlace(postEl, textEl, result) {
   // Save original text
-  tweetEl.setAttribute("data-rbt-original", textEl.innerText);
+  postEl.setAttribute("data-rbt-original", textEl.innerText);
+  postEl.setAttribute("data-rbt-transformed", result.transformed);
 
   // Replace text
   textEl.innerText = result.transformed;
 
   // Add visual indicator
-  tweetEl.classList.add(TRANSFORMED_CLASS);
+  postEl.classList.add(TRANSFORMED_CLASS);
 
-  // Add a small badge
+  // Add badge
   const badge = document.createElement("div");
   badge.className = "rbt-badge";
   badge.innerHTML = `<span class="rbt-badge-icon">&#x2728;</span> <span class="rbt-badge-label">transformed from: ${result.original_vibe || "rage bait"}</span>`;
   badge.title = "Click to see original";
   badge.addEventListener("click", () => {
-    toggleOriginal(tweetEl, textEl);
+    toggleOriginal(postEl, textEl);
   });
 
   textEl.parentElement.insertBefore(badge, textEl);
 }
 
-function toggleOriginal(tweetEl, textEl) {
-  const original = tweetEl.getAttribute("data-rbt-original");
-  const current = textEl.innerText;
-
-  if (tweetEl.classList.contains("rbt-showing-original")) {
-    // Switch back to transformed
-    textEl.innerText = tweetEl.getAttribute("data-rbt-transformed");
-    tweetEl.classList.remove("rbt-showing-original");
+function toggleOriginal(postEl, textEl) {
+  if (postEl.classList.contains("rbt-showing-original")) {
+    textEl.innerText = postEl.getAttribute("data-rbt-transformed");
+    postEl.classList.remove("rbt-showing-original");
   } else {
-    // Show original
-    tweetEl.setAttribute("data-rbt-transformed", current);
-    textEl.innerText = original;
-    tweetEl.classList.add("rbt-showing-original");
+    textEl.innerText = postEl.getAttribute("data-rbt-original");
+    postEl.classList.add("rbt-showing-original");
   }
 }
 
-async function processTweet(tweetEl) {
-  if (tweetEl.hasAttribute(PROCESSED_ATTR)) return;
-  tweetEl.setAttribute(PROCESSED_ATTR, "true");
+async function processPost(postEl, config) {
+  if (postEl.hasAttribute(PROCESSED_ATTR)) return;
+  postEl.setAttribute(PROCESSED_ATTR, "true");
 
-  const text = getTweetText(tweetEl);
-  if (!text || text.length < 20) return; // Skip very short tweets
+  const { text, element: textEl } = getPostText(postEl, config);
+  if (!text || text.length < 20 || !textEl) return;
+
+  // Blur text immediately while we check
+  textEl.classList.add("rbt-pending");
+
+  console.log("[RBT] Processing post:", text.substring(0, 60) + "...");
 
   try {
     const result = await chrome.runtime.sendMessage({
@@ -76,48 +107,67 @@ async function processTweet(tweetEl) {
       tweetText: text,
     });
 
+    console.log("[RBT] Result:", result);
+
     if (result && result.is_rage_bait && result.transformed) {
-      transformTweetInPlace(tweetEl, result);
+      console.log("[RBT] Rage bait detected! Transforming...");
+      transformPostInPlace(postEl, textEl, result);
     }
   } catch (err) {
-    console.error("RBT: Error processing tweet:", err);
+    console.error("[RBT] Error processing post:", err);
   }
+
+  // Reveal — either transformed content or safe original
+  textEl.classList.remove("rbt-pending");
 }
 
-function findAndProcessTweets() {
-  const tweets = document.querySelectorAll(
-    `[data-testid="tweet"]:not([${PROCESSED_ATTR}])`
+function findAndProcessPosts(config) {
+  const posts = document.querySelectorAll(
+    `${config.postSelector}:not([${PROCESSED_ATTR}])`
   );
-  // Process tweets with a small stagger to avoid API rate limits
-  tweets.forEach((tweet, i) => {
-    setTimeout(() => processTweet(tweet), i * 200);
+  console.log(`[RBT] Found ${posts.length} new posts to process`);
+  posts.forEach((post, i) => {
+    setTimeout(() => processPost(post, config), i * 300);
   });
 }
 
-// Watch for new tweets appearing in the feed
-const observer = new MutationObserver(
-  debounce(() => {
-    findAndProcessTweets();
-  }, 500)
-);
-
-// Start observing once the timeline is ready
 function init() {
-  const timeline =
-    document.querySelector('[aria-label="Timeline: Your Home Timeline"]') ||
-    document.querySelector("main") ||
-    document.body;
+  const config = getSiteConfig();
+  if (!config) {
+    console.log("[RBT] Site not supported:", window.location.hostname);
+    return;
+  }
 
-  observer.observe(timeline, {
-    childList: true,
-    subtree: true,
+  // Check if this site is enabled
+  chrome.storage.sync.get(["enabledSites"], (items) => {
+    const enabled = items.enabledSites || {
+      twitter: true,
+      reddit: true,
+      facebook: true,
+      threads: true,
+      linkedin: true,
+    };
+
+    if (!enabled[config.name]) {
+      console.log(`[RBT] ${config.name} is disabled in settings`);
+      return;
+    }
+
+    console.log(`[RBT] Active on ${config.name} (${window.location.hostname})`);
+
+    // Watch for new posts
+    const observer = new MutationObserver(
+      debounce(() => findAndProcessPosts(config), 800)
+    );
+
+    const target = document.querySelector("main") || document.body;
+    observer.observe(target, { childList: true, subtree: true });
+
+    // Process posts already on screen
+    findAndProcessPosts(config);
   });
-
-  // Process any tweets already on screen
-  findAndProcessTweets();
 }
 
-// Twitter/X is an SPA — wait for content to load
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", init);
 } else {
