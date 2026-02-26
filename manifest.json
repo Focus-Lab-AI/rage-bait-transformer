@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Rage Bait Transformer",
+  "version": "0.1.0",
+  "description": "Transforms rage bait tweets into content about what you actually want to learn.",
+  "permissions": ["storage"],
+  "options_page": "options/options.html",
+  "background": {
+    "service_worker": "scripts/background.js"
+  },
+  "action": {},
+  "content_scripts": [
+    {
+      "matches": ["*://x.com/*", "*://twitter.com/*"],
+      "js": ["scripts/content.js"],
+      "css": ["scripts/content.css"]
+    }
+  ],
+  "icons": {
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

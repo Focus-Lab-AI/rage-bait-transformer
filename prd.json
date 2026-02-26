@@ -1,0 +1,6 @@
+{
+  "project": "Rage Bait Transformer",
+  "branchName": "",
+  "description": "Chrome extension that detects rage bait on Twitter/X and transforms it in-place into content about the user's chosen learning topic. Uses Groq for fast inference.",
+  "userStories": []
+}
