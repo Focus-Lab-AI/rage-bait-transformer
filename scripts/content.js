@@ -30,6 +30,11 @@ const SITE_CONFIGS = {
     textSelector: 'span[dir="auto"]',
     name: "threads",
   },
+  "www.threads.com": {
+    postSelector: '[data-pressable-container="true"]',
+    textSelector: 'span[dir="auto"]',
+    name: "threads",
+  },
   "www.linkedin.com": {
     postSelector: ".feed-shared-update-v2",
     textSelector: ".feed-shared-text__text-view, .break-words",
@@ -70,7 +75,14 @@ function transformPostInPlace(postEl, textEl, result) {
   // Add badge
   const badge = document.createElement("div");
   badge.className = "rbt-badge";
-  badge.innerHTML = `<span class="rbt-badge-icon">&#x2728;</span> <span class="rbt-badge-label">transformed from: ${result.original_vibe || "rage bait"}</span>`;
+  // Built with textContent: the label is model output influenced by the post, so it must never be parsed as HTML
+  const icon = document.createElement("span");
+  icon.className = "rbt-badge-icon";
+  icon.textContent = "\u2728";
+  const label = document.createElement("span");
+  label.className = "rbt-badge-label";
+  label.textContent = `transformed from: ${result.original_vibe || "rage bait"}`;
+  badge.append(icon, " ", label);
   badge.title = "Click to see original";
   badge.addEventListener("click", () => {
     toggleOriginal(postEl, textEl);

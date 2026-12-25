@@ -2,6 +2,7 @@
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MODEL = "llama-3.3-70b-versatile";
+const REQUEST_TIMEOUT_MS = 10000; // the post stays blurred until we answer
 
 function getSettings() {
   return new Promise((resolve) => {
@@ -17,6 +18,7 @@ function getSettings() {
 async function callGroq(apiKey, messages) {
   const response = await fetch(GROQ_API_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
