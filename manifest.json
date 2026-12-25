@@ -20,6 +20,7 @@
         "*://www.reddit.com/*",
         "*://www.facebook.com/*",
         "*://www.threads.net/*",
+        "*://www.threads.com/*",
         "*://www.linkedin.com/*"
       ],
       "js": ["scripts/content.js"],
